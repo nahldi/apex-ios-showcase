@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Apex",
+    "slug": "apex",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#100f0d",
+    "ios": {
+      "bundleIdentifier": "com.skull.apex",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-asset"
+    ]
+  }
+}

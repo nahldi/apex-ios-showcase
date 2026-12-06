@@ -1,0 +1,52 @@
+# Compile the .ipa on a FREE cloud Mac. Apple's SDK is macOS-only, so this is
+# the whole reason the workflow exists: author on Windows, build here, sideload
+# from Windows with a free Apple ID (7-day signing, AltStore/Sideloadly refresh).
+name: iOS build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_RELAY_URL: ${{ vars.EXPO_PUBLIC_RELAY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci || npm install
+      # No --no-install here: prebuild must run CocoaPods, otherwise the
+      # .xcworkspace xcodebuild opens below never gets generated.
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios
+      - name: Build unsigned archive
+        run: |
+          cd ios
+          xcodebuild -workspace Apex.xcworkspace -scheme Apex \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/Apex.xcarchive" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            archive
+      # A sideload-ready .ipa is just a zip with the .app under Payload/.
+      # Sideloadly/AltStore re-sign it with the free Apple ID on the way in.
+      - name: Package the unsigned .ipa
+        run: |
+          cd ios/build
+          mkdir -p Payload
+          cp -R Apex.xcarchive/Products/Applications/Apex.app Payload/
+          zip -qry Apex-unsigned.ipa Payload
+          ls -lh Apex-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apex-unsigned-ipa
+          path: ios/build/Apex-unsigned.ipa
+          retention-days: 30
